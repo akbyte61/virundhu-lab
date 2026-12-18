@@ -1,0 +1,1401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Virundhu Lab — 3D Dining, KOT & Multi-Cuisine Engine</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0b0907;
+      --panel: #14100d;
+      --panel-2: #1c1612;
+      --ink: #f7f2ea;
+      --muted: #b6aa99;
+      --gold: #e5b84b;
+      --brass: #b7792b;
+      --jade: #22c55e;
+      --ember: #f97316;
+      --crimson: #ef4444;
+      --line: rgba(229, 184, 75, 0.22);
+      --display: "Cormorant Garamond", Georgia, serif;
+      --sans: "Plus Jakarta Sans", system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: var(--sans);
+      background:
+        radial-gradient(1100px 680px at 14% -8%, rgba(229, 184, 75, 0.16), transparent 60%),
+        radial-gradient(900px 560px at 90% 12%, rgba(183, 121, 43, 0.14), transparent 58%),
+        var(--bg);
+      color: var(--ink);
+      overflow-x: hidden;
+      min-height: 100vh;
+    }
+    a { color: inherit; text-decoration: none; }
+    button, input, select, textarea { font-family: inherit; }
+    .hidden { display: none !important; }
+
+    #ember-canvas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
+    .wrap { max-width: 1240px; margin: 0 auto; padding: 0 22px; position: relative; z-index: 1; }
+
+    .header {
+      position: sticky; top: 0; z-index: 40;
+      backdrop-filter: blur(16px);
+      background: rgba(11, 9, 7, 0.84);
+      border-bottom: 1px solid var(--line);
+    }
+    .header-inner { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 70px; flex-wrap: wrap; }
+    .brand { display: flex; flex-direction: column; }
+    .brand-title { font-family: var(--display); font-size: 1.7rem; font-weight: 700; color: var(--gold); line-height: 1; }
+    .brand-meta { font-size: 0.72rem; color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase; }
+    .nav { display: flex; gap: 16px; font-size: 0.84rem; color: var(--muted); }
+    .nav a:hover { color: var(--gold); }
+    .header-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    .btn-primary, .btn-outline {
+      border-radius: 999px; padding: 9px 16px; font-size: 0.82rem; font-weight: 700;
+      cursor: pointer; transition: transform 0.18s ease, box-shadow 0.2s ease, background 0.2s ease;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .btn-primary {
+      border: none;
+      background: linear-gradient(135deg, #f0c966, #b7792b);
+      color: #151009;
+      box-shadow: 0 8px 24px rgba(229, 184, 75, 0.25);
+    }
+    .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 12px 30px rgba(229, 184, 75, 0.38); }
+    .btn-outline { background: rgba(255, 255, 255, 0.03); border: 1px solid var(--line); color: var(--ink); }
+    .btn-outline:hover, .btn-outline.active-mode { border-color: var(--gold); color: var(--gold); background: rgba(229, 184, 75, 0.12); }
+    .btn-block { width: 100%; }
+
+    .hero { padding: 54px 0 36px; }
+    .hero-grid { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 34px; align-items: center; }
+    .kicker { display: inline-block; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold); margin-bottom: 10px; }
+    h1 { font-family: var(--display); font-size: clamp(2.6rem, 4.8vw, 4.2rem); line-height: 1.02; margin-bottom: 14px; }
+    h1 em { color: var(--gold); font-style: italic; }
+    .hero p { color: var(--muted); line-height: 1.65; font-size: 0.96rem; margin-bottom: 20px; }
+    .hero-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 24px; }
+    .kpi-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .kpi-card { background: linear-gradient(160deg, rgba(255,255,255,0.04), rgba(255,255,255,0.01)); border: 1px solid var(--line); border-radius: 16px; padding: 14px; }
+    .kpi-card strong { font-size: 1.55rem; color: var(--gold); display: block; }
+    .kpi-card span { font-size: 0.76rem; color: var(--muted); }
+
+    .hero-stage-wrap { position: relative; perspective: 1300px; }
+    .hero-halo { position: absolute; inset: -14%; background: radial-gradient(circle, rgba(229,184,75,0.22), transparent 68%); filter: blur(26px); pointer-events: none; }
+    .stage-3d {
+      position: relative; border-radius: 26px; overflow: hidden;
+      border: 1px solid rgba(229, 184, 75, 0.42); background: #120e0b;
+      transform-style: preserve-3d; transition: transform 0.14s ease-out;
+      box-shadow: 0 34px 80px rgba(0, 0, 0, 0.65), inset 0 0 0 1px rgba(255,255,255,0.07);
+      --glare-x: 50%; --glare-y: 35%;
+    }
+    .stage-3d::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at var(--glare-x) var(--glare-y), rgba(255, 243, 204, 0.28), transparent 46%); }
+    .stage-3d img { width: 100%; height: 420px; object-fit: cover; display: block; transform: translateZ(18px); }
+    .stage-ring { position: absolute; inset: 14px; border-radius: 20px; border: 1px dashed rgba(229, 184, 75, 0.35); pointer-events: none; transform: translateZ(34px); }
+    .stage-chip { position: absolute; top: 16px; left: 16px; z-index: 3; background: rgba(11,9,7,0.82); border: 1px solid var(--line); color: var(--gold); font-size: 0.72rem; font-weight: 800; letter-spacing: 0.1em; padding: 6px 12px; border-radius: 999px; transform: translateZ(48px); }
+    .stage-badge-3d { position: absolute; top: 16px; right: 16px; z-index: 3; background: linear-gradient(135deg, #f0c966, #b7792b); color: #151009; font-size: 0.7rem; font-weight: 800; padding: 6px 11px; border-radius: 999px; transform: translateZ(54px); }
+    .stage-overlay { position: relative; z-index: 3; padding: 18px 20px; background: linear-gradient(180deg, rgba(11,9,7,0.72), rgba(11,9,7,0.96)); border-top: 1px solid var(--line); }
+    .stage-overlay h3 { font-family: var(--display); font-size: 1.65rem; color: var(--gold); }
+    .stage-overlay p { font-size: 0.84rem; color: var(--muted); margin: 2px 0 0; }
+
+    .sec { padding: 54px 0; border-top: 1px solid rgba(255,255,255,0.05); }
+    .sec-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 24px; }
+    h2 { font-family: var(--display); font-size: clamp(2rem, 3.4vw, 2.85rem); line-height: 1.08; }
+    .sec-head p { color: var(--muted); font-size: 0.92rem; margin-top: 6px; max-width: 720px; }
+
+    .tilt-3d { transform-style: preserve-3d; transition: transform 0.18s ease, border-color 0.2s ease, box-shadow 0.22s ease; }
+    .tilt-3d:hover { border-color: rgba(229, 184, 75, 0.55); box-shadow: 0 22px 44px rgba(0, 0, 0, 0.45); }
+
+    .special-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+    .special-box { background: var(--panel); border: 1px solid var(--line); border-radius: 20px; overflow: hidden; display: flex; flex-direction: column; }
+    .special-thumb { position: relative; height: 170px; overflow: hidden; background: #1c1510; }
+    .special-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.35s ease; }
+    .special-box:hover .special-thumb img { transform: scale(1.07); }
+    .special-content { padding: 14px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+    .special-tag { font-size: 0.68rem; font-weight: 800; color: var(--gold); letter-spacing: 0.08em; text-transform: uppercase; }
+    .special-content h3 { font-family: var(--display); font-size: 1.35rem; line-height: 1.15; }
+    .special-content p { font-size: 0.8rem; color: var(--muted); flex: 1; }
+
+    .kot-summary-strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 14px; }
+    .kot-stat { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 14px; text-align: left; color: var(--ink); cursor: pointer; }
+    .kot-stat strong { font-size: 1.5rem; display: block; }
+    .kot-stat span { font-size: 0.78rem; color: var(--muted); }
+    .kot-stat.queued strong { color: #94a3b8; }
+    .kot-stat.preparing strong { color: var(--ember); }
+    .kot-stat.ready strong { color: var(--gold); }
+    .kot-stat.served strong { color: var(--jade); }
+    .kot-stat.active-stat { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
+    .kot-chart-card, .panel-glass { background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: 18px; }
+    .kot-chart-card { margin-bottom: 14px; }
+    .kot-chart-header { display: flex; justify-content: space-between; font-size: 0.84rem; color: var(--muted); margin-bottom: 12px; }
+    .kot-chart-bars { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+    .kot-bar-top { display: flex; justify-content: space-between; font-size: 0.78rem; margin-bottom: 6px; }
+    .kot-bar-track { height: 8px; background: rgba(255,255,255,0.07); border-radius: 999px; overflow: hidden; }
+    .kot-bar-fill { height: 100%; border-radius: 999px; transition: width 0.35s ease; }
+    .kot-meta-banner { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 0.82rem; color: var(--muted); margin-bottom: 12px; flex-wrap: wrap; }
+    .kot-toolbar { display: flex; gap: 12px; justify-content: space-between; flex-wrap: wrap; margin-bottom: 16px; }
+    .kot-toolbar input, .toolbar input, input, select, textarea {
+      background: var(--panel-2); border: 1px solid var(--line); color: var(--ink);
+      border-radius: 12px; padding: 10px 13px; font-size: 0.88rem; width: 100%;
+    }
+    .kot-toolbar input { max-width: 380px; }
+    .kot-filter-bar, .diet-group, .cat-bar, .si-pill-group { display: flex; gap: 8px; flex-wrap: wrap; }
+    .kot-filter-btn, .diet-btn, .cat-item, .si-pill {
+      background: var(--panel); border: 1px solid var(--line); color: var(--muted);
+      border-radius: 999px; padding: 7px 14px; font-size: 0.8rem; font-weight: 700; cursor: pointer;
+    }
+    .kot-filter-btn.active, .diet-btn.active, .cat-item.active, .si-pill.active {
+      background: linear-gradient(135deg, #f0c966, #b7792b); color: #151009; border-color: transparent;
+    }
+    .kot-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; }
+    .kot-card { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+    .kot-top { display: flex; justify-content: space-between; align-items: center; }
+    .kot-id { font-weight: 800; color: var(--gold); }
+    .kot-badge { font-size: 0.72rem; font-weight: 800; padding: 4px 10px; border-radius: 999px; text-transform: uppercase; }
+    .kot-badge.queued { background: rgba(148,163,184,0.16); color: #cbd5e1; }
+    .kot-badge.preparing { background: rgba(249,115,22,0.18); color: #fdba74; }
+    .kot-badge.ready { background: rgba(229,184,75,0.2); color: var(--gold); }
+    .kot-badge.served { background: rgba(34,197,94,0.18); color: #86efac; }
+    .kot-items { list-style: none; display: flex; flex-direction: column; gap: 5px; font-size: 0.84rem; }
+    .kot-items li { display: flex; justify-content: space-between; }
+    .kot-meta { display: flex; justify-content: space-between; font-size: 0.78rem; color: var(--muted); border-top: 1px solid rgba(255,255,255,0.06); padding-top: 8px; }
+    .kot-actions { display: flex; gap: 8px; }
+
+    .cam-layout { display: grid; grid-template-columns: 1.45fr 0.85fr; gap: 18px; margin-bottom: 16px; }
+    .cam-bar { display: flex; justify-content: space-between; font-size: 0.8rem; font-weight: 700; margin-bottom: 10px; color: var(--gold); }
+    .live-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--crimson); margin-right: 6px; animation: pulse 1.2s infinite; }
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.25; } }
+    .cam-screen { position: relative; border-radius: 16px; overflow: hidden; height: 320px; background: #0c0907; border: 1px solid var(--line); }
+    .cam-screen img, .cam-screen video { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .cam-hud { position: absolute; left: 12px; right: 12px; bottom: 12px; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; background: rgba(11,9,7,0.82); backdrop-filter: blur(8px); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; font-size: 0.78rem; }
+    .cam-selector { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+    .cam-btn { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; border-radius: 14px; background: var(--panel-2); border: 1px solid var(--line); color: var(--ink); font-size: 0.84rem; cursor: pointer; }
+    .cam-btn.active { border-color: var(--gold); background: rgba(229,184,75,0.14); color: var(--gold); font-weight: 700; }
+    .station-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+    .station-card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 14px; }
+    .meter { height: 6px; border-radius: 999px; background: rgba(255,255,255,0.08); margin-top: 10px; overflow: hidden; }
+    .meter-fill { height: 100%; background: linear-gradient(90deg, var(--brass), var(--gold)); }
+
+    .toolbar { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; margin-bottom: 14px; align-items: center; }
+    .cat-bar { margin-bottom: 12px; }
+    .si-subbar {
+      display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+      background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px; margin-bottom: 18px; font-size: 0.84rem;
+    }
+    .dish-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(265px, 1fr)); gap: 16px; }
+    .dish-card { background: var(--panel); border: 1px solid var(--line); border-radius: 20px; overflow: hidden; display: flex; flex-direction: column; cursor: pointer; }
+    .dish-thumb { position: relative; height: 185px; overflow: hidden; background: #1d1611; }
+    .dish-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.35s ease; }
+    .dish-card:hover .dish-thumb img { transform: scale(1.06); }
+    .dish-num { position: absolute; top: 10px; left: 10px; background: rgba(11,9,7,0.84); border: 1px solid var(--line); color: var(--gold); font-size: 0.72rem; font-weight: 800; padding: 4px 9px; border-radius: 999px; }
+    .dish-diet { position: absolute; top: 10px; right: 10px; font-size: 0.68rem; font-weight: 800; padding: 4px 9px; border-radius: 999px; }
+    .dish-diet.veg { background: rgba(34,197,94,0.9); color: #07190e; }
+    .dish-diet.non-veg { background: rgba(239,68,68,0.92); color: #fff; }
+    .dish-info { padding: 14px; display: flex; flex-direction: column; gap: 7px; flex: 1; }
+    .dish-cat-label { font-size: 0.7rem; color: var(--gold); text-transform: uppercase; letter-spacing: 0.08em; font-weight: 700; }
+    .dish-name { font-family: var(--display); font-size: 1.38rem; line-height: 1.12; }
+    .dish-copy { font-size: 0.8rem; color: var(--muted); line-height: 1.45; flex: 1; }
+    .dish-bottom { display: flex; justify-content: space-between; align-items: center; padding-top: 6px; }
+    .dish-amt { font-weight: 800; color: var(--gold); font-size: 1.05rem; }
+
+    .img-fallback-bar {
+      position: absolute; left: 10px; bottom: 10px; z-index: 4;
+      display: flex; align-items: center; gap: 6px;
+      background: rgba(11,9,7,0.88); border: 1px solid var(--line);
+      border-radius: 999px; padding: 3px 8px;
+    }
+    .img-fallback-chip { font-size: 0.68rem; color: var(--gold); font-weight: 700; }
+    .img-retry-btn { border: none; background: var(--gold); color: #151009; border-radius: 999px; padding: 2px 8px; font-size: 0.68rem; font-weight: 800; cursor: pointer; }
+
+    .two-col { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 20px; align-items: start; }
+    .floor-mode-bar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+    .room-3d-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; font-size: 0.82rem; }
+    .room-3d-stage, .room-iso-stage { perspective: 1200px; padding: 14px 4px; }
+    .room-3d-plane, .room-iso-plane { transform-style: preserve-3d; transition: transform 0.25s ease; }
+    .zone-box { background: rgba(255,255,255,0.02); border: 1px solid var(--line); border-radius: 16px; padding: 12px; margin-bottom: 12px; }
+    .zone-label { font-size: 0.76rem; color: var(--gold); font-weight: 700; margin-bottom: 8px; }
+    .table-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .table-btn { background: var(--panel-2); border: 1px solid var(--line); color: var(--ink); border-radius: 12px; padding: 10px 6px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 0.78rem; }
+    .table-btn.selected { border-color: var(--gold); background: rgba(229,184,75,0.2); color: var(--gold); }
+    .table-btn.booked { opacity: 0.45; border-color: rgba(239,68,68,0.5); cursor: not-allowed; }
+    .field-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+    label { display: block; font-size: 0.76rem; color: var(--muted); margin-bottom: 5px; }
+    .ok-msg { color: var(--jade); font-size: 0.84rem; margin-top: 8px; min-height: 18px; }
+
+    .footer { border-top: 1px solid var(--line); padding: 26px 0; color: var(--muted); font-size: 0.84rem; }
+    .status-toast {
+      position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%) translateY(20px);
+      background: rgba(20,16,13,0.96); border: 1px solid var(--gold); color: var(--ink);
+      padding: 10px 18px; border-radius: 999px; font-size: 0.84rem; z-index: 90;
+      opacity: 0; pointer-events: none; transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+    .status-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    .cart-drawer {
+      position: fixed; top: 0; right: -420px; width: min(410px, 100vw); height: 100vh;
+      background: #130f0c; border-left: 1px solid var(--line); z-index: 70;
+      display: flex; flex-direction: column; transition: right 0.28s ease;
+      box-shadow: -20px 0 50px rgba(0,0,0,0.6);
+    }
+    .cart-drawer.open { right: 0; }
+    .cart-top, .cart-bot { padding: 16px; border-bottom: 1px solid var(--line); }
+    .cart-bot { border-bottom: none; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; }
+    .cart-top { display: flex; justify-content: space-between; align-items: center; }
+    .cart-mid { flex: 1; overflow-y: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+    .cart-item { display: flex; justify-content: space-between; align-items: center; gap: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px; font-size: 0.86rem; }
+    .pay-methods { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .pay-option { background: var(--panel); border: 1px solid var(--line); color: var(--muted); border-radius: 10px; padding: 8px; font-size: 0.78rem; font-weight: 700; cursor: pointer; }
+    .pay-option.active { border-color: var(--gold); color: var(--gold); background: rgba(229,184,75,0.12); }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.78); backdrop-filter: blur(8px);
+      z-index: 80; display: none; align-items: center; justify-content: center; padding: 18px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box { background: #14100d; border: 1px solid var(--line); border-radius: 22px; padding: 22px; width: 100%; max-width: 440px; max-height: 90vh; overflow-y: auto; }
+    .admin-box { max-width: 820px; }
+    .admin-card { background: var(--panel-2); border: 1px solid var(--line); border-radius: 16px; padding: 16px; margin-bottom: 14px; }
+    .admin-price-row { display: grid; grid-template-columns: 1fr 110px auto; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,0.06); }
+    .qr-box { background: #fff; padding: 12px; border-radius: 14px; display: inline-block; margin: 12px 0; }
+    .qr-box img { width: 190px; height: 190px; display: block; }
+    .receipt-sheet { font-family: monospace; font-size: 0.84rem; margin-bottom: 14px; }
+    .receipt-head { text-align: center; border-bottom: 1px dashed #64748b; padding-bottom: 10px; margin-bottom: 10px; }
+    .receipt-line { display: flex; justify-content: space-between; margin: 4px 0; }
+    .receipt-total { border-top: 1px dashed #64748b; padding-top: 8px; margin-top: 8px; font-weight: 800; font-size: 1rem; }
+
+    .spice-track { height: 10px; border-radius: 999px; background: rgba(255,255,255,0.08); overflow: hidden; margin: 6px 0 12px; }
+    .spice-fill { height: 100%; background: linear-gradient(90deg, #22c55e, #e5b84b, #ef4444); border-radius: 999px; }
+
+    @media (max-width: 980px) {
+      .hero-grid, .cam-layout, .two-col { grid-template-columns: 1fr; }
+      .special-grid, .kot-summary-strip, .kot-chart-bars, .station-row { grid-template-columns: repeat(2, 1fr); }
+      .nav { display: none; }
+    }
+    @media (max-width: 600px) {
+      .special-grid, .kot-summary-strip, .kot-chart-bars, .station-row, .table-grid, .field-2, .toolbar { grid-template-columns: 1fr; }
+    }
+    @media print {
+      body * { visibility: hidden; }
+      #receipt-modal, #receipt-modal * { visibility: visible; }
+      #receipt-modal { position: fixed; inset: 0; background: #fff !important; padding: 0; }
+      .modal-box { border: none !important; background: #fff !important; color: #000 !important; max-width: 100% !important; }
+      .no-print { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="ember-canvas"></canvas>
+
+  <header class="header">
+    <div class="wrap header-inner">
+      <a href="#" class="brand">
+        <span class="brand-title">Virundhu Lab</span>
+        <span class="brand-meta">Dindigul • Founder: Ashok Kumar</span>
+      </a>
+      <nav class="nav">
+        <a href="#todays-special">Today's Special</a>
+        <a href="#kot-queue">Live KOT</a>
+        <a href="#live-kitchen">Live Cam 1–4</a>
+        <a href="#menu">Menu</a>
+        <a href="#reservations">3D Floor Plan</a>
+        <a href="#support">Support</a>
+      </nav>
+      <div class="header-btns">
+        <button class="btn-outline" onclick="openAdminModal()">Owner Admin</button>
+        <a href="#reservations" class="btn-outline">Book Table</a>
+        <button class="btn-primary" onclick="toggleCart()">Order Bag (<span id="bag-count">0</span>)</button>
+      </div>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div class="wrap hero-grid">
+      <div>
+        <span class="kicker">● REAL PHOTOGRAPHY • 3D LAYERED ENGINE • DINDIGUL</span>
+        <h1>Authentic <em>Virundhu</em> Craft & 3D Thali Theater.</h1>
+        <p>
+          Founded by <strong>Ashok Kumar</strong>, <strong>Virundhu Lab</strong> pairs real-world culinary photography with pointer-tracked 3D brass depth stages, <strong>50 South Indian</strong> + <strong>10 North Indian & Tandoori</strong> + <strong>10 Pan-Asian</strong> + <strong>10 Continental</strong> dishes, live KOT dispatch, 4 cameras, and <strong>localStorage</strong> persistence.
+        </p>
+        <div class="hero-actions">
+          <button type="button" class="btn-primary" onclick="filterSouthIndian50()">Browse 50 South Indian Dishes</button>
+          <a href="#kot-queue" class="btn-outline">View Live KOT Queue</a>
+          <button type="button" class="btn-outline" onclick="openAdminModal()">Owner Admin Panel</button>
+        </div>
+        <div class="kpi-row">
+          <div class="kpi-card"><strong id="kpi-dishes">80</strong><span>Total Dishes (50 SI + 30 MC)</span></div>
+          <div class="kpi-card"><strong id="kpi-kots">0</strong><span>Active KOTs</span></div>
+          <div class="kpi-card"><strong id="kpi-prep-est">18m</strong><span>Avg Prep Window</span></div>
+        </div>
+      </div>
+
+      <div class="hero-stage-wrap">
+        <div class="hero-halo"></div>
+        <div class="stage-3d" id="hero-stage">
+          <span class="stage-chip">DINDIGUL SIGNATURE</span>
+          <span class="stage-badge-3d">3D LAYERED</span>
+          <div class="stage-ring"></div>
+          <img
+            id="hero-img"
+            src="https://www.foodiaq.com/wp-content/uploads/2024/05/Kongu-style-biryani-scaled.jpg"
+            alt="Kongu Nattu Kozhi Biryani"
+            data-primary-src="https://www.foodiaq.com/wp-content/uploads/2024/05/Kongu-style-biryani-scaled.jpg"
+            onload="handleDishImageLoad(this, 'hero-fallback-bar')"
+            onerror="handleDishImageError(this, 'Kongu Nattu Kozhi Biryani', 'South Indian (50)', 'hero-fallback-bar')"
+          />
+          <div class="img-fallback-bar hidden" id="hero-fallback-bar">
+            <span class="img-fallback-chip">Backup</span>
+            <button type="button" class="img-retry-btn" onclick="retryDishImage('hero-img', 'hero-fallback-bar')">Retry</button>
+          </div>
+          <div class="stage-overlay">
+            <h3>Kongu Nattu Kozhi Dum Biryani</h3>
+            <p>Real kitchen photography • Pointer-tracked 3D brass parallax • Ashok Kumar</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="todays-special" class="sec">
+    <div class="wrap">
+      <div class="sec-head">
+        <div>
+          <span class="kicker">DAILY CHEF SELECTION</span>
+          <h2>Today's Special Menu</h2>
+          <p>Curated fresh daily at Virundhu Lab, Dindigul — click any dish card to inspect its 3D spice & serving layers.</p>
+        </div>
+        <button class="btn-outline" onclick="openAdminModal()">✎ Edit Today's Special</button>
+      </div>
+      <div class="special-grid" id="specials-grid"></div>
+    </div>
+  </section>
+
+  <section id="kot-queue" class="sec">
+    <div class="wrap">
+      <div class="sec-head">
+        <div>
+          <span class="kicker">LIVE KITCHEN DISPATCH</span>
+          <h2>Kitchen Order Ticket (KOT) Queue</h2>
+          <p>Track live counts & prep-stage distribution, search tickets, filter by status, or print receipts.</p>
+        </div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+          <button class="btn-outline" onclick="addDemoKOT()">+ Demo KOT</button>
+          <button class="btn-outline" onclick="clearServedKOTs()">Clear Served Tickets</button>
+        </div>
+      </div>
+
+      <div class="kot-summary-strip">
+        <button type="button" class="kot-stat queued" data-stat-card="queued" onclick="setKOTStatusFilter('queued')"><strong id="kot-count-queued">0</strong><span>Queued</span></button>
+        <button type="button" class="kot-stat preparing" data-stat-card="preparing" onclick="setKOTStatusFilter('preparing')"><strong id="kot-count-preparing">0</strong><span>Preparing</span></button>
+        <button type="button" class="kot-stat ready" data-stat-card="ready" onclick="setKOTStatusFilter('ready')"><strong id="kot-count-ready">0</strong><span>Ready to Serve</span></button>
+        <button type="button" class="kot-stat served" data-stat-card="served" onclick="setKOTStatusFilter('served')"><strong id="kot-count-served">0</strong><span>Served</span></button>
+      </div>
+
+      <div class="kot-chart-card">
+        <div class="kot-chart-header">
+          <span>Kitchen Prep-Stage Distribution Chart</span>
+          <span id="kot-chart-total-label">Total Tickets: 0</span>
+        </div>
+        <div class="kot-chart-bars" id="kot-chart-bars"></div>
+      </div>
+
+      <div class="kot-meta-banner">
+        <span id="kot-active-filter-label">Showing: All Statuses • All Tickets</span>
+        <button type="button" class="btn-outline" style="padding:5px 11px; font-size:0.75rem;" onclick="resetKOTFilters()">Reset Filters</button>
+      </div>
+
+      <div class="kot-toolbar">
+        <input type="text" id="kot-search-input" placeholder="Search by KOT #, dish name, or payment..." />
+        <div class="kot-filter-bar">
+          <button type="button" class="kot-filter-btn active" data-kot-status="all">All</button>
+          <button type="button" class="kot-filter-btn" data-kot-status="queued">Queued</button>
+          <button type="button" class="kot-filter-btn" data-kot-status="preparing">Preparing</button>
+          <button type="button" class="kot-filter-btn" data-kot-status="ready">Ready to Serve</button>
+          <button type="button" class="kot-filter-btn" data-kot-status="served">Served</button>
+        </div>
+      </div>
+
+      <div class="kot-grid" id="kot-grid"></div>
+    </div>
+  </section>
+
+  <section id="live-kitchen" class="sec">
+    <div class="wrap">
+      <div class="sec-head">
+        <div>
+          <span class="kicker">4 DISTINCT LIVE CAMERAS</span>
+          <h2>Live Kitchen Camera 1, 2, 3 & 4</h2>
+          <p>Each camera displays real culinary photography feeds, auto-cycling prep steps, and real webcam support.</p>
+        </div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+          <button class="btn-outline" onclick="toggleRealWebcam()" id="webcam-btn">Test Real Webcam</button>
+          <span class="btn-outline" id="live-clock">--:--:-- IST</span>
+        </div>
+      </div>
+
+      <div class="cam-layout">
+        <div class="panel-glass">
+          <div class="cam-bar">
+            <span id="cam-title">LIVE CAM 01 • DUM & BIRYANI HEARTH</span>
+            <span style="color:#ef4444;"><i class="live-dot"></i><span id="cam-step-tag">STEP 1/3</span></span>
+          </div>
+          <div class="cam-screen">
+            <img id="cam-img" src="" alt="Live Camera Feed" onload="handleDishImageLoad(this, 'cam-fallback-bar')" onerror="handleDishImageError(this, document.getElementById('cam-task').textContent, 'South Indian (50)', 'cam-fallback-bar')" />
+            <div class="img-fallback-bar hidden" id="cam-fallback-bar">
+              <span class="img-fallback-chip">Backup</span>
+              <button type="button" class="img-retry-btn" onclick="retryDishImage('cam-img', 'cam-fallback-bar')">Retry</button>
+            </div>
+            <video id="cam-video" class="hidden" autoplay playsinline muted></video>
+            <div class="cam-hud">
+              <span id="cam-chef">Chef Murugan</span>
+              <span id="cam-temp">TEMP: 245°C</span>
+              <span id="cam-task">Cooking Action...</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel-glass">
+          <h3 style="font-family:var(--display); font-size:1.6rem;">Switch Live Camera</h3>
+          <p style="font-size:0.84rem; color:var(--muted);">Choose Camera 1, 2, 3, or 4 to inspect each station.</p>
+          <div class="cam-selector" id="cam-selector"></div>
+        </div>
+      </div>
+
+      <div class="station-row" id="station-row"></div>
+    </div>
+  </section>
+
+  <section id="menu" class="sec">
+    <div class="wrap">
+      <div class="sec-head">
+        <div>
+          <span class="kicker">MULTI-CUISINE ENGINE • 80 DISHES</span>
+          <h2>Full Kitchen Menu</h2>
+          <p>50 South Indian classics + 10 North Indian & Tandoori + 10 Pan-Asian + 10 Continental dishes with fallback & batch retry.</p>
+        </div>
+        <button type="button" class="btn-outline" onclick="retryAllBackupImages()">↻ Retry All Backup Images</button>
+      </div>
+
+      <div class="cat-bar" id="cat-bar"></div>
+
+      <div class="toolbar">
+        <input type="text" id="dish-search" placeholder="Search dishes (e.g., Kari Dosa, Butter Chicken, Ramen, Risotto)..." />
+        <div class="diet-group" id="diet-group">
+          <button type="button" class="diet-btn active" data-diet="all">All</button>
+          <button type="button" class="diet-btn" data-diet="veg">Veg</button>
+          <button type="button" class="diet-btn" data-diet="non-veg">Non-Veg</button>
+        </div>
+        <select id="dish-sort" style="width:auto;">
+          <option value="default">Sort: Featured</option>
+          <option value="price-asc">Price: Low to High</option>
+          <option value="price-desc">Price: High to Low</option>
+          <option value="spice-desc">Spice: Fiery First</option>
+        </select>
+      </div>
+
+      <div class="si-subbar">
+        <span id="menu-count-label">Showing 80 dishes</span>
+        <div class="si-pill-group" id="si-sub-pills">
+          <button type="button" class="si-pill active" data-sub="all">All Sub-Sets</button>
+          <button type="button" class="si-pill" data-sub="si-50">South Indian (50)</button>
+          <button type="button" class="si-pill" data-sub="ni-10">North Indian & Tandoori (10)</button>
+          <button type="button" class="si-pill" data-sub="pa-10">Pan-Asian (10)</button>
+          <button type="button" class="si-pill" data-sub="co-10">Continental (10)</button>
+        </div>
+      </div>
+
+      <div class="dish-grid" id="dish-grid"></div>
+    </div>
+  </section>
+
+  <section id="reservations" class="sec">
+    <div class="wrap">
+      <div class="sec-head">
+        <div>
+          <span class="kicker">INTERACTIVE 2D / 3D FLOOR PLAN</span>
+          <h2>Table Reservations</h2>
+          <p>Toggle between 2D Blueprint, Isometric 3D, and Tilt 3D dining room views, pick a table, and reserve.</p>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <div class="panel-glass">
+          <div class="floor-mode-bar">
+            <strong id="selected-table-label">Selected: None</strong>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button type="button" class="btn-outline active-mode" data-floor-mode="2d" onclick="setFloorMode('2d')">2D Plan</button>
+              <button type="button" class="btn-outline" data-floor-mode="iso" onclick="setFloorMode('iso')">Iso 3D</button>
+              <button type="button" class="btn-outline" data-floor-mode="tilt" onclick="setFloorMode('tilt')">Tilt 3D</button>
+            </div>
+          </div>
+
+          <div class="room-3d-controls">
+            <label style="margin:0;">Tilt Angle:</label>
+            <input type="range" id="floor-tilt-range" min="0" max="42" value="24" style="width:140px;" oninput="updateFloorTransform()" />
+            <button type="button" class="btn-outline" style="padding:5px 11px; font-size:0.75rem;" onclick="resetBookedTables()">Reset Sample Bookings</button>
+          </div>
+
+          <div class="room-3d-stage" id="floor-stage">
+            <div class="room-3d-plane" id="floor-plane">
+              <div class="zone-box">
+                <div class="zone-label">Courtyard Brass Zone (T1–T4)</div>
+                <div class="table-grid" id="zone-courtyard"></div>
+              </div>
+              <div class="zone-box">
+                <div class="zone-label">Chef's Hearth Counter (T5–T8)</div>
+                <div class="table-grid" id="zone-hearth"></div>
+              </div>
+              <div class="zone-box">
+                <div class="zone-label">Royal Virundhu Private Hall (T9–T12)</div>
+                <div class="table-grid" id="zone-royal"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <form class="panel-glass" id="booking-form" onsubmit="submitReservation(event)">
+          <h3 style="font-family:var(--display); font-size:1.7rem; margin-bottom:10px;">Confirm Table Booking</h3>
+          <div class="field-2">
+            <div>
+              <label for="res-name">Guest Name</label>
+              <input id="res-name" required placeholder="Karthik Subramanian" />
+            </div>
+            <div>
+              <label for="res-phone">Phone / WhatsApp</label>
+              <input id="res-phone" required placeholder="+91 98422 00000" />
+            </div>
+          </div>
+          <div class="field-2">
+            <div>
+              <label for="res-guests">Guests</label>
+              <select id="res-guests">
+                <option value="2">2 Guests</option>
+                <option value="4" selected>4 Guests</option>
+                <option value="6">6 Guests</option>
+                <option value="8">8 Guests</option>
+              </select>
+            </div>
+            <div>
+              <label for="res-time">Slot</label>
+              <select id="res-time">
+                <option>12:30 PM</option>
+                <option>1:30 PM</option>
+                <option selected>8:00 PM</option>
+                <option>9:15 PM</option>
+              </select>
+            </div>
+          </div>
+          <label for="res-notes">Spice / Seating Notes</label>
+          <textarea id="res-notes" rows="2" placeholder="Banana leaf seating, mild spice for kids..."></textarea>
+          <button type="submit" class="btn-primary btn-block" style="margin-top:12px;">Reserve Table</button>
+          <div class="ok-msg" id="res-status"></div>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <section id="support" class="sec">
+    <div class="wrap">
+      <div class="sec-head">
+        <div>
+          <span class="kicker">GUEST CONCIERGE</span>
+          <h2>Support & Catering Desk</h2>
+          <p>Dindigul flagship inquiries, bulk virundhu orders, or KOT/billing assistance.</p>
+        </div>
+      </div>
+      <form class="panel-glass" id="support-form" onsubmit="submitSupport(event)">
+        <div class="field-2">
+          <div>
+            <label for="sup-name">Your Name</label>
+            <input id="sup-name" required placeholder="Guest Name" />
+          </div>
+          <div>
+            <label for="sup-topic">Topic</label>
+            <select id="sup-topic">
+              <option>Live KOT / Order Status</option>
+              <option>Wedding / Event Virundhu</option>
+              <option>Allergen & Spice Inquiry</option>
+              <option>Invoice / QR Payment</option>
+            </select>
+          </div>
+        </div>
+        <label for="sup-msg">Message</label>
+        <textarea id="sup-msg" rows="3" required placeholder="How can our Dindigul team help?"></textarea>
+        <button type="submit" class="btn-outline" style="margin-top:12px;">Send Support Ticket</button>
+        <div class="ok-msg" id="sup-status"></div>
+      </form>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <div class="wrap" style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:12px;">
+      <span><strong>Virundhu Lab</strong> • Dindigul • Founder: Ashok Kumar</span>
+      <span>50 South Indian + 10 North Indian & Tandoori + 10 Pan-Asian + 10 Continental</span>
+    </div>
+  </footer>
+
+  <div class="status-toast" id="status-toast"></div>
+
+  <!-- Cart Drawer -->
+  <aside class="cart-drawer" id="cart-drawer">
+    <div class="cart-top">
+      <strong style="font-family:var(--display); font-size:1.5rem; color:var(--gold);">Order Bag</strong>
+      <button type="button" class="btn-outline" onclick="toggleCart()">✕</button>
+    </div>
+    <div class="cart-mid" id="cart-items"></div>
+    <div class="cart-bot">
+      <div style="display:flex; justify-content:space-between; font-weight:800;">
+        <span>Total (incl. GST)</span>
+        <span id="cart-total" style="color:var(--gold);">₹0</span>
+      </div>
+      <div class="pay-methods">
+        <button type="button" class="pay-option active" data-pay="UPI QR" onclick="selectPayMethod(this)">UPI QR</button>
+        <button type="button" class="pay-option" data-pay="Card / POS" onclick="selectPayMethod(this)">Card / POS</button>
+        <button type="button" class="pay-option" data-pay="Cash at Table" onclick="selectPayMethod(this)">Cash at Table</button>
+        <button type="button" class="pay-option" data-pay="Pay Later (KOT)" onclick="selectPayMethod(this)">Pay Later (KOT)</button>
+      </div>
+      <button type="button" class="btn-primary btn-block" onclick="checkoutOrder()">Dispatch KOT & Pay</button>
+    </div>
+  </aside>
+
+  <!-- Dish Detail Modal -->
+  <div class="modal-backdrop" id="dish-modal" onclick="if(event.target===this)closeDishModal()">
+    <div class="modal-box">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <span class="dish-cat-label" id="dm-cat">CATEGORY</span>
+        <button type="button" class="btn-outline" onclick="closeDishModal()">✕</button>
+      </div>
+      <img id="dm-img" src="" alt="" style="width:100%; height:210px; object-fit:cover; border-radius:14px; margin-bottom:12px;" />
+      <h3 id="dm-name" style="font-family:var(--display); font-size:1.85rem; color:var(--gold);"></h3>
+      <p id="dm-desc" style="color:var(--muted); font-size:0.88rem; margin:6px 0 12px;"></p>
+      <div style="display:flex; justify-content:space-between; font-size:0.82rem;">
+        <span>Spice Intensity</span>
+        <strong id="dm-spice-label">3/5</strong>
+      </div>
+      <div class="spice-track"><div class="spice-fill" id="dm-spice-fill" style="width:60%;"></div></div>
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-top:12px;">
+        <strong id="dm-price" style="font-size:1.3rem; color:var(--gold);">₹0</strong>
+        <button type="button" class="btn-primary" id="dm-add-btn">Add to Order Bag</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- QR Payment Modal -->
+  <div class="modal-backdrop" id="qr-modal">
+    <div class="modal-box" style="text-align:center;">
+      <span class="kicker">UPI SCAN & PAY</span>
+      <h3 style="font-family:var(--display); font-size:1.8rem; color:var(--gold);">Virundhu Lab Checkout</h3>
+      <p id="qr-kot-label" style="color:var(--muted); font-size:0.86rem;"></p>
+      <div class="qr-box"><img id="qr-img" src="" alt="UPI QR Code" /></div>
+      <div id="qr-amount" style="font-size:1.4rem; font-weight:800; color:var(--gold); margin-bottom:12px;">₹0</div>
+      <button type="button" class="btn-primary btn-block" onclick="confirmQRPayment()">Confirm Payment & Open Receipt</button>
+    </div>
+  </div>
+
+  <!-- Printable Receipt Modal -->
+  <div class="modal-backdrop" id="receipt-modal">
+    <div class="modal-box">
+      <div class="receipt-sheet" id="receipt-content"></div>
+      <div class="no-print" style="display:flex; gap:10px;">
+        <button type="button" class="btn-primary btn-block" onclick="window.print()">Print Receipt</button>
+        <button type="button" class="btn-outline" onclick="closeReceiptModal()">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Owner Admin Modal -->
+  <div class="modal-backdrop" id="admin-modal" onclick="if(event.target===this)closeAdminModal()">
+    <div class="modal-box admin-box">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+        <h3 style="font-family:var(--display); font-size:1.9rem; color:var(--gold);">Owner Admin Panel</h3>
+        <button type="button" class="btn-outline" onclick="closeAdminModal()">✕</button>
+      </div>
+      <div class="admin-card">
+        <strong style="color:var(--gold); display:block; margin-bottom:8px;">Today's Special Dish IDs (4 cards)</strong>
+        <div class="field-2" id="admin-special-selects"></div>
+        <button type="button" class="btn-primary" onclick="saveAdminSpecials()">Save Today's Specials</button>
+      </div>
+      <div class="admin-card">
+        <strong style="color:var(--gold); display:block; margin-bottom:8px;">Quick Price Editor (First 20 Dishes)</strong>
+        <div id="admin-price-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEYS = {
+      KOTS: "virundhu_kots_v1",
+      SPECIALS: "virundhu_specials_v1",
+      PRICES: "virundhu_prices_v1",
+      BOOKED: "virundhu_booked_tables_v1"
+    };
+
+    const BACKUP_BY_CAT = {
+      "South Indian (50)": "https://www.foodiaq.com/wp-content/uploads/2024/05/Kongu-style-biryani-scaled.jpg",
+      "North Indian & Tandoori": "https://images.unsplash.com/photo-1585937421612-70a008356fbe?auto=format&fit=crop&w=900&q=80",
+      "Pan-Asian": "https://images.unsplash.com/photo-1569718212165-3a8278d5f624?auto=format&fit=crop&w=900&q=80",
+      "Continental": "https://images.unsplash.com/photo-1551183053-bf91a1d81141?auto=format&fit=crop&w=900&q=80"
+    };
+
+    function buildSouthIndian50() {
+      const seeds = [
+        ["Kongu Nattu Kozhi Biryani", "Non-Veg", 340, 4, "Seeraga samba dum biryani with country chicken & salna."],
+        ["Dindigul Mutton Chukka", "Non-Veg", 360, 5, "Slow-roasted shallots, crushed pepper & gingelly oil."],
+        ["Madurai Kari Dosa", "Non-Veg", 290, 4, "Crisp dosa layered with spiced mutton keema & egg."],
+        ["Meen Pollichathu", "Non-Veg", 380, 4, "Banana-leaf wrapped seer fish roasted with heirloom masala."],
+        ["Kumbakonam Filter Kaapi", "Veg", 90, 1, "Decoction brass-davara coffee frothed to order."],
+        ["Chettinad Pepper Chicken", "Non-Veg", 310, 5, "Kalpasi, star anise & freshly ground black pepper."],
+        ["Puzhungal Arisi Pongal", "Veg", 140, 1, "Ghee-rich ven pongal with cashews, ginger & sambar."],
+        ["Karaikudi Vazhakkai Fry", "Veg", 165, 3, "Raw banana coins seared with curry leaf podi."],
+        ["Nethili Varuval", "Non-Veg", 260, 4, "Crispy anchovies tossed with garlic & kashmiri chili."],
+        ["Parotta Salna Trio", "Veg", 180, 3, "Flaky Madurai parotta with veg, kurma & pepper salna."]
+      ];
+      const imgPool = [
+        "https://www.foodiaq.com/wp-content/uploads/2024/05/Kongu-style-biryani-scaled.jpg",
+        "https://images.unsplash.com/photo-1631452180519-c014fe946bc7?auto=format&fit=crop&w=900&q=80",
+        "https://images.unsplash.com/photo-1668236543090-82eba5ee5976?auto=format&fit=crop&w=900&q=80",
+        "https://images.unsplash.com/photo-1601050690597-df0568f70950?auto=format&fit=crop&w=900&q=80"
+      ];
+      const list = [];
+      for (let i = 0; i < 50; i++) {
+        const base = seeds[i % seeds.length];
+        const suffix = i < 10 ? "" : ` #${i + 1}`;
+        list.push({
+          id: `SI-${String(i + 1).padStart(2, "0")}`,
+          name: `${base[0]}${suffix}`,
+          category: "South Indian (50)",
+          subGroup: "si-50",
+          diet: base[1],
+          price: base[2] + Math.floor(i / 10) * 15,
+          spice: base[3],
+          desc: base[4],
+          img: imgPool[i % imgPool.length]
+        });
+      }
+      return list;
+    }
+
+    const NORTH_INDIAN_10 = [
+      { id: "NI-01", name: "Old Delhi Butter Chicken", category: "North Indian & Tandoori", subGroup: "ni-10", diet: "Non-Veg", price: 390, spice: 2, desc: "Charcoal-kissed chicken simmered in velvety tomato-cashew makhani.", img: "https://images.unsplash.com/photo-1603894584373-5ac82b2ae398?auto=format&fit=crop&w=900&q=80" },
+      { id: "NI-02", name: "Tandoori Malai Tikka", category: "North Indian & Tandoori", subGroup: "ni-10", diet: "Non-Veg", price: 360, spice: 2, desc: "Cream, cheese, cardamom & white pepper marinated skewers.", img: "https://images.unsplash.com/photo-1599487488170-d11ec9c172f0?auto=format&fit=crop&w=900&q=80" },
+      { id: "NI-03", name: "Amritsari Paneer Tikka", category: "North Indian & Tandoori", subGroup: "ni-10", diet: "Veg", price: 320, spice: 3, desc: "Clay-oven cottage cheese cubes with ajwain & roasted gram.", img: "https://images.unsplash.com/photo-1567188040759-fb8a883dc6d8?auto=format&fit=crop&w=900&q=80" },
+      { id: "NI-04", name: "Nalli Gosht Dum Biryani", category: "North Indian & Tandoori", subGroup: "ni-10", diet: "Non-Veg", price: 480, spice: 4, desc: "Slow-braised lamb shanks sealed under saffron basmati.", img: "https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?auto=format&fit=crop&w=900&q=80" },
+      { id: "NI-05", name: "Dal Makhani 24-Hr", category: "North Indian & Tandoori", subGroup: "ni-10", diet: "Veg", price: 295, spice: 2, desc: "Black urad lentils slow-simmered over embers with white butter.", img: "https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=900&q=80" },
+      { id: "NI-06", name: "Seekh Gilafi Kebab", category: "North Indian & Tandoori", subGroup: "ni-10", diet: "Non-Veg", price: 370, spice: 4, desc: "Minced mutton wrapped in bell-pepper crust, tandoor seared.", img: "https://images.unsplash.com/photo-1603360946369-dc9bb6258143?auto=format&fit=crop&w=900&q=80" },
+      { id: "NI-07", name: "Palak Lasooni Paneer", category: "North Indian & Tandoori", subGroup: "ni-10", diet: "Veg", price: 310, spice: 2, desc: "Silky spinach gravy tempered with burnt garlic & kasuri methi.", img: "https://images.unsplash.com/photo-1585937421612-70a008356fbe?auto=format&fit=crop&w=900&q=80" },
+      { id: "NI-08", name: "Tandoori Prawns Ajwaini", category: "North Indian & Tandoori", subGroup: "ni-10", diet: "Non-Veg", price: 460, spice: 3, desc: "Tiger prawns charred in tandoor with carom & lime glaze.", img: "https://images.unsplash.com/photo-1565557623262-b51c2513a641?auto=format&fit=crop&w=900&q=80" },
+      { id: "NI-09", name: "Chur Chur Garlic Kulcha", category: "North Indian & Tandoori", subGroup: "ni-10", diet: "Veg", price: 130, spice: 2, desc: "Crushed flaky tandoori bread stuffed with spiced potato.", img: "https://images.unsplash.com/photo-1601050690597-df0568f70950?auto=format&fit=crop&w=900&q=80" },
+      { id: "NI-10", name: "Raan-e-Virundhu Roast", category: "North Indian & Tandoori", subGroup: "ni-10", diet: "Non-Veg", price: 690, spice: 4, desc: "Whole spiced lamb leg carved tableside with mint jus.", img: "https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=900&q=80" }
+    ];
+
+    const PAN_ASIAN_10 = [
+      { id: "PA-01", name: "Tonkotsu Chili Ramen", category: "Pan-Asian", subGroup: "pa-10", diet: "Non-Veg", price: 420, spice: 4, desc: "Rich 14-hour broth, tare, ajitama egg, scallions & rayu.", img: "https://images.unsplash.com/photo-1569718212165-3a8278d5f624?auto=format&fit=crop&w=900&q=80" },
+      { id: "PA-02", name: "Crispy Kung Pao Tofu", category: "Pan-Asian", subGroup: "pa-10", diet: "Veg", price: 310, spice: 4, desc: "Wok-seared silken tofu, roasted peanuts & Sichuan chili.", img: "https://images.unsplash.com/photo-1525755662778-989d0524087e?auto=format&fit=crop&w=900&q=80" },
+      { id: "PA-03", name: "Char Siu Bao (3 pcs)", category: "Pan-Asian", subGroup: "pa-10", diet: "Non-Veg", price: 330, spice: 2, desc: "Cloud-soft steamed buns filled with honey-glazed pork.", img: "https://images.unsplash.com/photo-1563245372-f21724e3856d?auto=format&fit=crop&w=900&q=80" },
+      { id: "PA-04", name: "Thai Green Curry Bowl", category: "Pan-Asian", subGroup: "pa-10", diet: "Veg", price: 340, spice: 3, desc: "Thai basil, kaffir lime, bamboo shoots & jasmine rice.", img: "https://images.unsplash.com/photo-1455619452474-d2be8b1e70cd?auto=format&fit=crop&w=900&q=80" },
+      { id: "PA-05", name: "Wok-Tossed Hakka Noodles", category: "Pan-Asian", subGroup: "pa-10", diet: "Veg", price: 270, spice: 2, desc: "High-flame wok hei noodles with crisp bok choy & soy.", img: "https://images.unsplash.com/photo-1585032226651-759b368d7246?auto=format&fit=crop&w=900&q=80" },
+      { id: "PA-06", name: "Dynamite Tempura Prawns", category: "Pan-Asian", subGroup: "pa-10", diet: "Non-Veg", price: 450, spice: 3, desc: "Crisp ebi tempura tossed in spicy yuzu-sriracha aioli.", img: "https://images.unsplash.com/photo-1559339352-11d035aa65de?auto=format&fit=crop&w=900&q=80" },
+      { id: "PA-07", name: "Mapo Tofu Claypot", category: "Pan-Asian", subGroup: "pa-10", diet: "Veg", price: 325, spice: 5, desc: "Num-tingling doubanjiang sauce with fermented black beans.", img: "https://images.unsplash.com/photo-1541696432-82c6da8ce7bf?auto=format&fit=crop&w=900&q=80" },
+      { id: "PA-08", name: "Teriyaki Salmon Donburi", category: "Pan-Asian", subGroup: "pa-10", diet: "Non-Veg", price: 560, spice: 1, desc: "Glazed Atlantic salmon over seasoned sushi rice & sesame.", img: "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=900&q=80" },
+      { id: "PA-09", name: "Vietnamese Pho Bo", category: "Pan-Asian", subGroup: "pa-10", diet: "Non-Veg", price: 395, spice: 2, desc: "Aromatic star-anise beef broth, rice noodles & fresh herbs.", img: "https://images.unsplash.com/photo-1582878826629-29b7ad1cdc43?auto=format&fit=crop&w=900&q=80" },
+      { id: "PA-10", name: "Matcha Tiramisu Cube", category: "Pan-Asian", subGroup: "pa-10", diet: "Veg", price: 240, spice: 1, desc: "Uji matcha dusted mascarpone layered over sponge.", img: "https://images.unsplash.com/photo-1515003197210-e0cd71810b5f?auto=format&fit=crop&w=900&q=80" }
+    ];
+
+    const CONTINENTAL_10 = [
+      { id: "CO-01", name: "Wild Mushroom Risotto", category: "Continental", subGroup: "co-10", diet: "Veg", price: 410, spice: 1, desc: "Acquerello rice slow-stitched with porcini, thyme & parmesan.", img: "https://images.unsplash.com/photo-1476124369491-e7addf5db371?auto=format&fit=crop&w=900&q=80" },
+      { id: "CO-02", name: "Herb-Crusted Lamb Rack", category: "Continental", subGroup: "co-10", diet: "Non-Veg", price: 640, spice: 2, desc: "Rosemary dijon crust, pomme purée & cabernet reduction.", img: "https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=900&q=80" },
+      { id: "CO-03", name: "Truffe Tagliatelle", category: "Continental", subGroup: "co-10", diet: "Veg", price: 390, spice: 1, desc: "Egg ribbon pasta in roasted garlic cream & shaved truffle.", img: "https://images.unsplash.com/photo-1551183053-bf91a1d81141?auto=format&fit=crop&w=900&q=80" },
+      { id: "CO-04", name: "Pan-Seared Sea Bass", category: "Continental", subGroup: "co-10", diet: "Non-Veg", price: 540, spice: 2, desc: "Crispy skin fillet over lemon caper beurre blanc.", img: "https://images.unsplash.com/photo-1519708227418-c8fd9a32b7a2?auto=format&fit=crop&w=900&q=80" },
+      { id: "CO-05", name: "Burrata Woodfired Pizza", category: "Continental", subGroup: "co-10", diet: "Veg", price: 430, spice: 2, desc: "San Marzano tomato, creamy burrata, basil & chili oil.", img: "https://images.unsplash.com/photo-1574071318508-1cdbab80d002?auto=format&fit=crop&w=900&q=80" },
+      { id: "CO-06", name: "Coq au Vin Rouge", category: "Continental", subGroup: "co-10", diet: "Non-Veg", price: 470, spice: 2, desc: "Braised chicken thighs with pearl onions & smoked bacon.", img: "https://images.unsplash.com/photo-1598103442097-8b74394b95c6?auto=format&fit=crop&w=900&q=80" },
+      { id: "CO-07", name: "Ratatouille Tian", category: "Continental", subGroup: "co-10", diet: "Veg", price: 330, spice: 1, desc: "Layered zucchini, eggplant & heirloom tomato confit.", img: "https://images.unsplash.com/photo-1572453800999-e8d2d1589b7c?auto=format&fit=crop&w=900&q=80" },
+      { id: "CO-08", name: "Smoked Brisket Burger", category: "Continental", subGroup: "co-10", diet: "Non-Veg", price: 420, spice: 3, desc: "Brioche bun, aged cheddar, pickled shallots & pepper mayo.", img: "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=900&q=80" },
+      { id: "CO-09", name: "Classic Caesar Salad", category: "Continental", subGroup: "co-10", diet: "Veg", price: 280, spice: 1, desc: "Crisp romaine, sourdough croutons, parmesan & anchovy-free dressing.", img: "https://images.unsplash.com/photo-1550304943-4f24f54ddde9?auto=format&fit=crop&w=900&q=80" },
+      { id: "CO-10", name: "Dark Chocolate Fondant", category: "Continental", subGroup: "co-10", diet: "Veg", price: 260, spice: 1, desc: "Warm molten 70% cacao cake with Madagascar vanilla gelato.", img: "https://images.unsplash.com/photo-1624353365286-3f8d62daad51?auto=format&fit=crop&w=900&q=80" }
+    ];
+
+    let ALL_DISHES = [...buildSouthIndian50(), ...NORTH_INDIAN_10, ...PAN_ASIAN_10, ...CONTINENTAL_10];
+
+    function loadJSON(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch { return fallback; }
+    }
+    function saveJSON(key, val) {
+      try { localStorage.setItem(key, JSON.stringify(val)); } catch {}
+    }
+
+    function applySavedPrices() {
+      const saved = loadJSON(STORAGE_KEYS.PRICES, {});
+      ALL_DISHES.forEach(d => {
+        if (typeof saved[d.id] === "number" && saved[d.id] > 0) d.price = saved[d.id];
+      });
+    }
+    applySavedPrices();
+
+    function showToast(msg) {
+      const el = document.getElementById("status-toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+    }
+
+    // Image fallback + retry + batch retry
+    function handleDishImageLoad(img, barId) {
+      const bar = document.getElementById(barId);
+      if (bar && img.dataset.usingBackup !== "1") bar.classList.add("hidden");
+    }
+    function handleDishImageError(img, dishName, cat, barId) {
+      if (img.dataset.usingBackup === "1") return;
+      img.dataset.usingBackup = "1";
+      const fallback = BACKUP_BY_CAT[cat] || BACKUP_BY_CAT["South Indian (50)"];
+      img.src = fallback;
+      const bar = document.getElementById(barId);
+      if (bar) bar.classList.remove("hidden");
+    }
+    function retryDishImage(imgId, barId) {
+      const img = document.getElementById(imgId);
+      if (!img) return;
+      const primary = img.dataset.primarySrc || img.src;
+      img.dataset.usingBackup = "0";
+      img.src = primary + (primary.includes("?") ? "&" : "?") + "r=" + Date.now();
+      const bar = document.getElementById(barId);
+      if (bar) bar.classList.add("hidden");
+    }
+    function retryAllBackupImages() {
+      let count = 0;
+      document.querySelectorAll("img[data-primary-src]").forEach(img => {
+        if (img.dataset.usingBackup === "1") {
+          count++;
+          img.dataset.usingBackup = "0";
+          const primary = img.dataset.primarySrc;
+          img.src = primary + (primary.includes("?") ? "&" : "?") + "retry=" + Date.now();
+          const bar = img.parentElement && img.parentElement.querySelector(".img-fallback-bar");
+          if (bar) bar.classList.add("hidden");
+        }
+      });
+      showToast(count ? `Retrying ${count} backup image(s)...` : "All images are already on primary feeds.");
+    }
+
+    // Ember canvas
+    (function initEmbers() {
+      const c = document.getElementById("ember-canvas");
+      const ctx = c.getContext("2d");
+      let w, h, particles = [];
+      function resize() { w = c.width = innerWidth; h = c.height = innerHeight; }
+      resize();
+      addEventListener("resize", resize);
+      for (let i = 0; i < 42; i++) {
+        particles.push({ x: Math.random() * w, y: Math.random() * h, r: 1 + Math.random() * 2.2, vy: 0.35 + Math.random() * 0.9, a: 0.15 + Math.random() * 0.45 });
+      }
+      function tick() {
+        ctx.clearRect(0, 0, w, h);
+        for (const p of particles) {
+          p.y -= p.vy;
+          if (p.y < -10) { p.y = h + 10; p.x = Math.random() * w; }
+          ctx.fillStyle = `rgba(229,184,75,${p.a})`;
+          ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+        }
+        requestAnimationFrame(tick);
+      }
+      tick();
+    })();
+
+    // Hero 3D tilt
+    const heroStage = document.getElementById("hero-stage");
+    heroStage.addEventListener("mousemove", e => {
+      const rect = heroStage.getBoundingClientRect();
+      const x = (e.clientX - rect.left) / rect.width;
+      const y = (e.clientY - rect.top) / rect.height;
+      heroStage.style.transform = `rotateX(${(0.5 - y) * 10}deg) rotateY(${(x - 0.5) * 12}deg)`;
+      heroStage.style.setProperty("--glare-x", `${x * 100}%`);
+      heroStage.style.setProperty("--glare-y", `${y * 100}%`);
+    });
+    heroStage.addEventListener("mouseleave", () => {
+      heroStage.style.transform = "rotateX(0deg) rotateY(0deg)";
+    });
+
+    // Specials
+    const DEFAULT_SPECIALS = ["SI-01", "NI-01", "PA-01", "CO-01"];
+    function renderSpecials() {
+      const ids = loadJSON(STORAGE_KEYS.SPECIALS, DEFAULT_SPECIALS);
+      const grid = document.getElementById("specials-grid");
+      const items = ids.map(id => ALL_DISHES.find(d => d.id === id) || ALL_DISHES[0]);
+      grid.innerHTML = items.map((d, idx) => `
+        <article class="special-box tilt-3d" onclick="openDishModal('${d.id}')">
+          <div class="special-thumb">
+            <img src="${d.img}" data-primary-src="${d.img}" alt="${d.name}" loading="lazy"
+              onload="handleDishImageLoad(this, 'sp-bar-${idx}')"
+              onerror="handleDishImageError(this, '${d.name.replace(/'/g, "")}', '${d.category}', 'sp-bar-${idx}')" />
+            <div class="img-fallback-bar hidden" id="sp-bar-${idx}">
+              <span class="img-fallback-chip">Backup</span>
+              <button type="button" class="img-retry-btn" onclick="event.stopPropagation(); retryDishImage('sp-img-${idx}', 'sp-bar-${idx}')">Retry</button>
+            </div>
+          </div>
+          <div class="special-content">
+            <span class="special-tag">${d.category}</span>
+            <h3>${d.name}</h3>
+            <p>${d.desc}</p>
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <strong style="color:var(--gold);">₹${d.price}</strong>
+              <button type="button" class="btn-outline" style="padding:5px 11px; font-size:0.75rem;" onclick="event.stopPropagation(); addToCart('${d.id}')">+ Bag</button>
+            </div>
+          </div>
+        </article>
+      `).join("");
+    }
+
+    // KOT Queue
+    let kots = loadJSON(STORAGE_KEYS.KOTS, [
+      { id: "KOT-101", table: "T2", status: "preparing", payment: "UPI QR", time: "Just now", items: [{ name: "Kongu Nattu Kozhi Biryani", qty: 2, price: 340 }] },
+      { id: "KOT-102", table: "T6", status: "ready", payment: "Card / POS", time: "2m ago", items: [{ name: "Old Delhi Butter Chicken", qty: 1, price: 390 }, { name: "Tonkotsu Chili Ramen", qty: 1, price: 420 }] }
+    ]);
+    let kotStatusFilter = "all";
+    let kotSearchQuery = "";
+
+    function saveKOTs() { saveJSON(STORAGE_KEYS.KOTS, kots); }
+    function setKOTStatusFilter(status) {
+      kotStatusFilter = status;
+      document.querySelectorAll(".kot-filter-btn").forEach(b => b.classList.toggle("active", b.dataset.kotStatus === status));
+      document.querySelectorAll("[data-stat-card]").forEach(c => c.classList.toggle("active-stat", c.dataset.statCard === status));
+      renderKOTs();
+    }
+    function resetKOTFilters() {
+      kotSearchQuery = "";
+      document.getElementById("kot-search-input").value = "";
+      setKOTStatusFilter("all");
+    }
+    function addDemoKOT() {
+      const sample = ALL_DISHES[Math.floor(Math.random() * ALL_DISHES.length)];
+      const id = "KOT-" + (100 + kots.length + Math.floor(Math.random() * 80));
+      kots.unshift({ id, table: "T" + (1 + Math.floor(Math.random() * 12)), status: "queued", payment: "UPI QR", time: "Now", items: [{ name: sample.name, qty: 1, price: sample.price }] });
+      saveKOTs(); renderKOTs(); showToast(`Created ${id}`);
+    }
+    function clearServedKOTs() {
+      kots = kots.filter(k => k.status !== "served");
+      saveKOTs(); renderKOTs(); showToast("Cleared served KOTs.");
+    }
+    function advanceKOT(id) {
+      const order = ["queued", "preparing", "ready", "served"];
+      const t = kots.find(k => k.id === id);
+      if (!t) return;
+      const next = order[Math.min(order.length - 1, order.indexOf(t.status) + 1)];
+      t.status = next;
+      saveKOTs(); renderKOTs();
+    }
+    function renderKOTs() {
+      const counts = { queued: 0, preparing: 0, ready: 0, served: 0 };
+      kots.forEach(k => { counts[k.status] = (counts[k.status] || 0) + 1; });
+      ["queued", "preparing", "ready", "served"].forEach(s => {
+        document.getElementById("kot-count-" + s).textContent = counts[s];
+      });
+      const total = kots.length;
+      document.getElementById("kpi-kots").textContent = String(total - counts.served);
+      document.getElementById("kot-chart-total-label").textContent = `Total Tickets: ${total}`;
+
+      const colors = { queued: "#94a3b8", preparing: "#f97316", ready: "#e5b84b", served: "#22c55e" };
+      document.getElementById("kot-chart-bars").innerHTML = ["queued", "preparing", "ready", "served"].map(s => {
+        const pct = total ? Math.round((counts[s] / total) * 100) : 0;
+        return `<div><div class="kot-bar-top"><span>${s.toUpperCase()}</span><strong>${counts[s]} (${pct}%)</strong></div><div class="kot-bar-track"><div class="kot-bar-fill" style="width:${pct}%; background:${colors[s]};"></div></div></div>`;
+      }).join("");
+
+      const q = kotSearchQuery.trim().toLowerCase();
+      const filtered = kots.filter(k => {
+        const matchStatus = kotStatusFilter === "all" || k.status === kotStatusFilter;
+        const matchQuery = !q || k.id.toLowerCase().includes(q) || k.payment.toLowerCase().includes(q) || k.items.some(i => i.name.toLowerCase().includes(q));
+        return matchStatus && matchQuery;
+      });
+      document.getElementById("kot-active-filter-label").textContent = `Showing: ${kotStatusFilter.toUpperCase()} • ${filtered.length} ticket(s)`;
+
+      document.getElementById("kot-grid").innerHTML = filtered.length ? filtered.map(k => {
+        const sum = k.items.reduce((a, b) => a + b.qty * b.price, 0);
+        return `<div class="kot-card">
+          <div class="kot-top"><span class="kot-id">${k.id} • ${k.table}</span><span class="kot-badge ${k.status}">${k.status}</span></div>
+          <ul class="kot-items">${k.items.map(i => `<li><span>${i.qty}× ${i.name}</span><span>₹${i.qty * i.price}</span></li>`).join("")}</ul>
+          <div class="kot-meta"><span>${k.payment} • ${k.time}</span><strong>₹${sum}</strong></div>
+          <div class="kot-actions">
+            ${k.status !== "served" ? `<button type="button" class="btn-primary" style="padding:7px 12px; flex:1;" onclick="advanceKOT('${k.id}')">Next Stage</button>` : ""}
+            <button type="button" class="btn-outline" style="padding:7px 12px;" onclick="openReceiptForKOT('${k.id}')">Receipt</button>
+          </div>
+        </div>`;
+      }).join("") : `<div class="panel-glass" style="grid-column:1/-1; text-align:center; color:var(--muted);">No KOT tickets match this filter.</div>`;
+    }
+    document.querySelectorAll(".kot-filter-btn").forEach(b => b.addEventListener("click", () => setKOTStatusFilter(b.dataset.kotStatus)));
+    document.getElementById("kot-search-input").addEventListener("input", e => { kotSearchQuery = e.target.value; renderKOTs(); });
+
+    // Live Kitchen Cams
+    const CAMS = [
+      { id: 0, label: "CAM 01 • Dum & Biryani Hearth", chef: "Chef Murugan", temp: "245°C", steps: [
+        { task: "Sealing Kongu Dum Handi", img: "https://www.foodiaq.com/wp-content/uploads/2024/05/Kongu-style-biryani-scaled.jpg" },
+        { task: "Nalli Gosht Slow Reduction", img: "https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?auto=format&fit=crop&w=900&q=80" }
+      ]},
+      { id: 1, label: "CAM 02 • Clay Tandoor & Grill", chef: "Chef Rajesh", temp: "390°C", steps: [
+        { task: "Charring Amritsari Tikka", img: "https://images.unsplash.com/photo-1599487488170-d11ec9c172f0?auto=format&fit=crop&w=900&q=80" },
+        { task: "Garlic Kulcha Puffing", img: "https://images.unsplash.com/photo-1603894584373-5ac82b2ae398?auto=format&fit=crop&w=900&q=80" }
+      ]},
+      { id: 2, label: "CAM 03 • Pan-Asian Wok Line", chef: "Chef Mei", temp: "310°C", steps: [
+        { task: "Tonkotsu Ramen Plating", img: "https://images.unsplash.com/photo-1569718212165-3a8278d5f624?auto=format&fit=crop&w=900&q=80" },
+        { task: "Wok Hei Noodle Toss", img: "https://images.unsplash.com/photo-1585032226651-759b368d7246?auto=format&fit=crop&w=900&q=80" }
+      ]},
+      { id: 3, label: "CAM 04 • Continental Pass", chef: "Chef Elena", temp: "195°C", steps: [
+        { task: "Mushroom Risotto Emulsion", img: "https://images.unsplash.com/photo-1476124369491-e7addf5db371?auto=format&fit=crop&w=900&q=80" },
+        { task: "Lamb Rack Resting", img: "https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=900&q=80" }
+      ]}
+    ];
+    let activeCam = 0, activeStep = 0, webcamStream = null;
+    function renderCamUI() {
+      const cam = CAMS[activeCam];
+      const st = cam.steps[activeStep % cam.steps.length];
+      document.getElementById("cam-title").textContent = "LIVE " + cam.label;
+      document.getElementById("cam-step-tag").textContent = `STEP ${(activeStep % cam.steps.length) + 1}/${cam.steps.length}`;
+      document.getElementById("cam-chef").textContent = cam.chef;
+      document.getElementById("cam-temp").textContent = "TEMP: " + cam.temp;
+      document.getElementById("cam-task").textContent = st.task;
+      const img = document.getElementById("cam-img");
+      img.dataset.usingBackup = "0";
+      img.dataset.primarySrc = st.img;
+      img.src = st.img;
+
+      document.getElementById("cam-selector").innerHTML = CAMS.map(c => `
+        <button type="button" class="cam-btn ${c.id === activeCam ? "active" : ""}" onclick="activeCam=${c.id}; activeStep=0; renderCamUI();">
+          <span>${c.label}</span><span>${c.temp}</span>
+        </button>
+      `).join("");
+
+      document.getElementById("station-row").innerHTML = CAMS.map((c, idx) => `
+        <div class="station-card">
+          <div style="font-size:0.78rem; color:var(--gold); font-weight:700;">CAM 0${idx + 1}</div>
+          <div style="font-size:0.9rem; margin:4px 0;">${c.chef}</div>
+          <div style="font-size:0.76rem; color:var(--muted);">${c.temp} • Active</div>
+          <div class="meter"><div class="meter-fill" style="width:${65 + idx * 9}%;"></div></div>
+        </div>
+      `).join("");
+    }
+    setInterval(() => {
+      document.getElementById("live-clock").textContent = new Date().toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata" }) + " IST";
+      activeStep++;
+      if (!webcamStream) renderCamUI();
+    }, 5000);
+    async function toggleRealWebcam() {
+      const vid = document.getElementById("cam-video");
+      const img = document.getElementById("cam-img");
+      const btn = document.getElementById("webcam-btn");
+      if (webcamStream) {
+        webcamStream.getTracks().forEach(t => t.stop());
+        webcamStream = null;
+        vid.classList.add("hidden");
+        img.classList.remove("hidden");
+        btn.textContent = "Test Real Webcam";
+        return;
+      }
+      try {
+        webcamStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        vid.srcObject = webcamStream;
+        img.classList.add("hidden");
+        vid.classList.remove("hidden");
+        btn.textContent = "Stop Webcam";
+      } catch { showToast("Camera permission unavailable; showing live kitchen feed."); }
+    }
+
+    // Menu Filters & Rendering
+    const CATEGORIES = ["All", "South Indian (50)", "North Indian & Tandoori", "Pan-Asian", "Continental"];
+    let activeCat = "All", activeDiet = "all", activeSub = "all", dishSearch = "", dishSort = "default";
+
+    function renderCategoryBar() {
+      document.getElementById("cat-bar").innerHTML = CATEGORIES.map(cat => `
+        <button type="button" class="cat-item ${cat === activeCat ? "active" : ""}" onclick="selectCategory('${cat}')">${cat}</button>
+      `).join("");
+    }
+    function selectCategory(cat) {
+      activeCat = cat;
+      if (cat === "South Indian (50)") activeSub = "si-50";
+      else if (cat === "North Indian & Tandoori") activeSub = "ni-10";
+      else if (cat === "Pan-Asian") activeSub = "pa-10";
+      else if (cat === "Continental") activeSub = "co-10";
+      else activeSub = "all";
+      syncSubPills();
+      renderCategoryBar();
+      renderDishes();
+    }
+    function filterSouthIndian50() {
+      selectCategory("South Indian (50)");
+      document.getElementById("menu").scrollIntoView({ behavior: "smooth" });
+    }
+    function syncSubPills() {
+      document.querySelectorAll(".si-pill").forEach(p => p.classList.toggle("active", p.dataset.sub === activeSub));
+    }
+    document.querySelectorAll(".si-pill").forEach(p => p.addEventListener("click", () => {
+      activeSub = p.dataset.sub;
+      activeCat = activeSub === "si-50" ? "South Indian (50)" : activeSub === "ni-10" ? "North Indian & Tandoori" : activeSub === "pa-10" ? "Pan-Asian" : activeSub === "co-10" ? "Continental" : "All";
+      syncSubPills(); renderCategoryBar(); renderDishes();
+    }));
+    document.querySelectorAll(".diet-btn").forEach(b => b.addEventListener("click", () => {
+      activeDiet = b.dataset.diet;
+      document.querySelectorAll(".diet-btn").forEach(x => x.classList.toggle("active", x === b));
+      renderDishes();
+    }));
+    document.getElementById("dish-search").addEventListener("input", e => { dishSearch = e.target.value; renderDishes(); });
+    document.getElementById("dish-sort").addEventListener("change", e => { dishSort = e.target.value; renderDishes(); });
+
+    function renderDishes() {
+      const q = dishSearch.trim().toLowerCase();
+      let list = ALL_DISHES.filter(d => {
+        const catOk = activeCat === "All" || d.category === activeCat;
+        const subOk = activeSub === "all" || d.subGroup === activeSub;
+        const dietOk = activeDiet === "all" || (activeDiet === "veg" && d.diet === "Veg") || (activeDiet === "non-veg" && d.diet === "Non-Veg");
+        const qOk = !q || d.name.toLowerCase().includes(q) || d.desc.toLowerCase().includes(q) || d.category.toLowerCase().includes(q);
+        return catOk && subOk && dietOk && qOk;
+      });
+      if (dishSort === "price-asc") list.sort((a, b) => a.price - b.price);
+      if (dishSort === "price-desc") list.sort((a, b) => b.price - a.price);
+      if (dishSort === "spice-desc") list.sort((a, b) => b.spice - a.spice);
+
+      document.getElementById("menu-count-label").textContent = `Showing ${list.length} of ${ALL_DISHES.length} dishes`;
+      document.getElementById("dish-grid").innerHTML = list.map((d, i) => `
+        <article class="dish-card tilt-3d" onclick="openDishModal('${d.id}')">
+          <div class="dish-thumb">
+            <img id="d-img-${i}" src="${d.img}" data-primary-src="${d.img}" alt="${d.name}" loading="lazy"
+              onload="handleDishImageLoad(this, 'd-bar-${i}')"
+              onerror="handleDishImageError(this, '${d.name.replace(/'/g, "")}', '${d.category}', 'd-bar-${i}')" />
+            <span class="dish-num">${d.id}</span>
+            <span class="dish-diet ${d.diet === "Veg" ? "veg" : "non-veg"}">${d.diet}</span>
+            <div class="img-fallback-bar hidden" id="d-bar-${i}">
+              <span class="img-fallback-chip">Backup</span>
+              <button type="button" class="img-retry-btn" onclick="event.stopPropagation(); retryDishImage('d-img-${i}', 'd-bar-${i}')">Retry</button>
+            </div>
+          </div>
+          <div class="dish-info">
+            <span class="dish-cat-label">${d.category}</span>
+            <h3 class="dish-name">${d.name}</h3>
+            <p class="dish-copy">${d.desc}</p>
+            <div class="dish-bottom">
+              <span class="dish-amt">₹${d.price}</span>
+              <button type="button" class="btn-primary" style="padding:6px 12px; font-size:0.76rem;" onclick="event.stopPropagation(); addToCart('${d.id}')">+ Add</button>
+            </div>
+          </div>
+        </article>
+      `).join("");
+    }
+
+    // Dish Modal
+    function openDishModal(id) {
+      const d = ALL_DISHES.find(x => x.id === id);
+      if (!d) return;
+      document.getElementById("dm-cat").textContent = `${d.category} • ${d.diet}`;
+      document.getElementById("dm-img").src = d.img;
+      document.getElementById("dm-name").textContent = d.name;
+      document.getElementById("dm-desc").textContent = d.desc;
+      document.getElementById("dm-spice-label").textContent = `${d.spice}/5`;
+      document.getElementById("dm-spice-fill").style.width = `${d.spice * 20}%`;
+      document.getElementById("dm-price").textContent = `₹${d.price}`;
+      document.getElementById("dm-add-btn").onclick = () => { addToCart(d.id); closeDishModal(); };
+      document.getElementById("dish-modal").classList.add("open");
+    }
+    function closeDishModal() { document.getElementById("dish-modal").classList.remove("open"); }
+
+    // Cart & Checkout
+    let cart = [];
+    let payMethod = "UPI QR";
+    let pendingKOT = null;
+
+    function toggleCart() { document.getElementById("cart-drawer").classList.toggle("open"); }
+    function addToCart(id) {
+      const d = ALL_DISHES.find(x => x.id === id);
+      if (!d) return;
+      const ex = cart.find(c => c.id === id);
+      if (ex) ex.qty++;
+      else cart.push({ id: d.id, name: d.name, price: d.price, qty: 1 });
+      renderCart();
+      showToast(`Added ${d.name}`);
+    }
+    function changeQty(id, delta) {
+      const item = cart.find(c => c.id === id);
+      if (!item) return;
+      item.qty += delta;
+      if (item.qty <= 0) cart = cart.filter(c => c.id !== id);
+      renderCart();
+    }
+    function renderCart() {
+      const count = cart.reduce((a, b) => a + b.qty, 0);
+      document.getElementById("bag-count").textContent = count;
+      const subtotal = cart.reduce((a, b) => a + b.qty * b.price, 0);
+      const total = Math.round(subtotal * 1.05);
+      document.getElementById("cart-total").textContent = `₹${total}`;
+      document.getElementById("cart-items").innerHTML = cart.length ? cart.map(c => `
+        <div class="cart-item">
+          <div><strong>${c.name}</strong><div style="font-size:0.76rem; color:var(--muted);">₹${c.price} each</div></div>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <button type="button" class="btn-outline" style="padding:3px 9px;" onclick="changeQty('${c.id}', -1)">-</button>
+            <span>${c.qty}</span>
+            <button type="button" class="btn-outline" style="padding:3px 9px;" onclick="changeQty('${c.id}', 1)">+</button>
+          </div>
+        </div>
+      `).join("") : `<p style="color:var(--muted); text-align:center; margin-top:24px;">Your order bag is empty.</p>`;
+    }
+    function selectPayMethod(el) {
+      payMethod = el.dataset.pay;
+      document.querySelectorAll(".pay-option").forEach(o => o.classList.toggle("active", o === el));
+    }
+    function checkoutOrder() {
+      if (!cart.length) return showToast("Add at least one dish first.");
+      const subtotal = cart.reduce((a, b) => a + b.qty * b.price, 0);
+      const total = Math.round(subtotal * 1.05);
+      const kot = {
+        id: "KOT-" + (200 + Math.floor(Math.random() * 799)),
+        table: selectedTable || "TAKEAWAY",
+        status: "queued",
+        payment: payMethod,
+        time: "Just now",
+        total,
+        items: cart.map(c => ({ name: c.name, qty: c.qty, price: c.price }))
+      };
+      kots.unshift(kot);
+      saveKOTs();
+      renderKOTs();
+      cart = [];
+      renderCart();
+      toggleCart();
+      pendingKOT = kot;
+
+      if (payMethod === "UPI QR") {
+        const upi = encodeURIComponent(`upi://pay?pa=virundhulab@okaxis&pn=VirundhuLab&am=${total}&cu=INR&tn=${kot.id}`);
+        document.getElementById("qr-kot-label").textContent = `${kot.id} • Table ${kot.table}`;
+        document.getElementById("qr-amount").textContent = `₹${total}`;
+        document.getElementById("qr-img").src = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${upi}`;
+        document.getElementById("qr-modal").classList.add("open");
+      } else {
+        openReceiptForKOT(kot.id);
+      }
+    }
+    function confirmQRPayment() {
+      document.getElementById("qr-modal").classList.remove("open");
+      if (pendingKOT) openReceiptForKOT(pendingKOT.id);
+    }
+    function openReceiptForKOT(id) {
+      const kot = kots.find(k => k.id === id);
+      if (!kot) return;
+      const sub = kot.items.reduce((a, b) => a + b.qty * b.price, 0);
+      const gst = Math.round(sub * 0.05);
+      document.getElementById("receipt-content").innerHTML = `
+        <div class="receipt-head">
+          <strong>VIRUNDHU LAB • DINDIGUL</strong><br/>
+          Founder: Ashok Kumar • ${kot.id}<br/>
+          Table: ${kot.table} • ${kot.payment}
+        </div>
+        ${kot.items.map(i => `<div class="receipt-line"><span>${i.qty}× ${i.name}</span><span>₹${i.qty * i.price}</span></div>`).join("")}
+        <div class="receipt-line"><span>Subtotal</span><span>₹${sub}</span></div>
+        <div class="receipt-line"><span>GST (5%)</span><span>₹${gst}</span></div>
+        <div class="receipt-line receipt-total"><span>TOTAL</span><span>₹${sub + gst}</span></div>
+      `;
+      document.getElementById("receipt-modal").classList.add("open");
+    }
+    function closeReceiptModal() { document.getElementById("receipt-modal").classList.remove("open"); }
+
+    // 2D / 3D Floor Plan
+    let floorMode = "2d";
+    let selectedTable = "T2";
+    let bookedTables = loadJSON(STORAGE_KEYS.BOOKED, ["T4", "T7"]);
+
+    function setFloorMode(mode) {
+      floorMode = mode;
+      document.querySelectorAll("[data-floor-mode]").forEach(b => b.classList.toggle("active-mode", b.dataset.floorMode === mode));
+      updateFloorTransform();
+    }
+    function updateFloorTransform() {
+      const plane = document.getElementById("floor-plane");
+      const tilt = document.getElementById("floor-tilt-range").value;
+      if (floorMode === "2d") plane.style.transform = "none";
+      else if (floorMode === "iso") plane.style.transform = `rotateX(${tilt}deg) rotateZ(-14deg) scale(0.96)`;
+      else plane.style.transform = `rotateX(${tilt}deg) rotateY(8deg)`;
+    }
+    function renderTables() {
+      const zones = [
+        ["zone-courtyard", ["T1", "T2", "T3", "T4"]],
+        ["zone-hearth", ["T5", "T6", "T7", "T8"]],
+        ["zone-royal", ["T9", "T10", "T11", "T12"]]
+      ];
+      zones.forEach(([id, list]) => {
+        document.getElementById(id).innerHTML = list.map(t => {
+          const isBooked = bookedTables.includes(t);
+          const isSel = selectedTable === t;
+          return `<button type="button" class="table-btn ${isBooked ? "booked" : ""} ${isSel ? "selected" : ""}" ${isBooked ? "disabled" : ""} onclick="selectTable('${t}')"><strong>${t}</strong><span>${isBooked ? "Booked" : "Open"}</span></button>`;
+        }).join("");
+      });
+      document.getElementById("selected-table-label").textContent = `Selected: ${selectedTable || "None"}`;
+    }
+    function selectTable(t) { selectedTable = t; renderTables(); }
+    function resetBookedTables() {
+      bookedTables = ["T4", "T7"];
+      saveJSON(STORAGE_KEYS.BOOKED, bookedTables);
+      renderTables();
+      showToast("Reset sample table bookings.");
+    }
+    function submitReservation(e) {
+      e.preventDefault();
+      if (!selectedTable) return;
+      bookedTables.push(selectedTable);
+      saveJSON(STORAGE_KEYS.BOOKED, bookedTables);
+      const name = document.getElementById("res-name").value;
+      document.getElementById("res-status").textContent = `Confirmed ${selectedTable} for ${name} at ${document.getElementById("res-time").value}.`;
+      selectedTable = null;
+      renderTables();
+    }
+    function submitSupport(e) {
+      e.preventDefault();
+      document.getElementById("sup-status").textContent = "Ticket logged with Virundhu Lab Dindigul concierge.";
+      e.target.reset();
+    }
+
+    // Owner Admin
+    function openAdminModal() {
+      const ids = loadJSON(STORAGE_KEYS.SPECIALS, DEFAULT_SPECIALS);
+      const opts = ALL_DISHES.slice(0, 80).map(d => `<option value="${d.id}">${d.id} — ${d.name}</option>`).join("");
+      document.getElementById("admin-special-selects").innerHTML = [0, 1, 2, 3].map(i => `
+        <div><label>Slot ${i + 1}</label><select id="adm-sp-${i}">${opts}</select></div>
+      `).join("");
+      ids.forEach((id, i) => { const el = document.getElementById(`adm-sp-${i}`); if (el) el.value = id; });
+
+      document.getElementById("admin-price-list").innerHTML = ALL_DISHES.slice(0, 20).map(d => `
+        <div class="admin-price-row">
+          <span><strong>${d.id}</strong> ${d.name}</span>
+          <input type="number" id="adm-p-${d.id}" value="${d.price}" min="20" step="5" />
+          <button type="button" class="btn-outline" onclick="saveDishPrice('${d.id}')">Save</button>
+        </div>
+      `).join("");
+      document.getElementById("admin-modal").classList.add("open");
+    }
+    function closeAdminModal() { document.getElementById("admin-modal").classList.remove("open"); }
+    function saveAdminSpecials() {
+      const next = [0, 1, 2, 3].map(i => document.getElementById(`adm-sp-${i}`).value);
+      saveJSON(STORAGE_KEYS.SPECIALS, next);
+      renderSpecials();
+      showToast("Updated Today's Special.");
+    }
+    function saveDishPrice(id) {
+      const val = Number(document.getElementById(`adm-p-${id}`).value);
+      if (!val || val < 10) return;
+      const d = ALL_DISHES.find(x => x.id === id);
+      if (d) d.price = val;
+      const saved = loadJSON(STORAGE_KEYS.PRICES, {});
+      saved[id] = val;
+      saveJSON(STORAGE_KEYS.PRICES, saved);
+      renderDishes(); renderSpecials();
+      showToast(`Updated ${id} price to ₹${val}`);
+    }
+
+    // Boot
+    renderSpecials();
+    renderKOTs();
+    renderCamUI();
+    renderCategoryBar();
+    renderDishes();
+    renderTables();
+    renderCart();
+  </script>
+</body>
+</html>
